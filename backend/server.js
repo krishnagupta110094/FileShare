@@ -8,9 +8,6 @@ const fileRoutes = require("./routes/fileRoutes");
 
 const app = express();
 
-// Connect to MongoDB
-connectDB();
-
 // Middlewares — allow frontend origin (local + deployed)
 const allowedOrigins = [
   process.env.FRONTEND_URL,
@@ -23,7 +20,7 @@ app.use(
     origin: (origin, callback) => {
       // Allow requests with no origin (Postman, curl, server-to-server)
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
+      if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) return callback(null, true);
       callback(new Error(`CORS: Origin ${origin} not allowed`));
     },
     methods: ["GET", "POST", "DELETE", "OPTIONS"],
@@ -33,6 +30,21 @@ app.use(
 );
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Ensure DB is connected for API endpoints
+app.use(async (req, res, next) => {
+  if (req.path.startsWith("/api/files")) {
+    try {
+      await connectDB();
+    } catch (err) {
+      return res.status(500).json({
+        success: false,
+        message: "Database connection failed. Please check database cluster configuration.",
+      });
+    }
+  }
+  next();
+});
 
 // Routes
 app.use("/api/files", fileRoutes);
@@ -70,4 +82,3 @@ if (process.env.NODE_ENV !== "production") {
 
 // Export for Vercel serverless runtime
 module.exports = app;
-
